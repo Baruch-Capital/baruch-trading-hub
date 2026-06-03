@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Baruch Trading Performance Hub — Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0c0f; --bg2:#12151a; --bg3:#1a1e26;
+    --border:#2a2f3a; --border2:#3a404e;
+    --text:#e8ecf4; --text2:#8a93a8; --text3:#5a6070;
+    --green:#00e5a0; --green-bg:rgba(0,229,160,0.08); --green-b:rgba(0,229,160,0.25);
+    --red:#ff4f6a; --red-bg:rgba(255,79,106,0.08); --red-b:rgba(255,79,106,0.25);
+    --amber:#ffb340; --amber-bg:rgba(255,179,64,0.08); --amber-b:rgba(255,179,64,0.25);
+    --blue:#4f9eff; --blue-bg:rgba(79,158,255,0.08);
+    --gold:#ffd700;
+    --mono:'Space Mono',monospace; --sans:'DM Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;min-height:100vh;}
+
+  /* LOGIN */
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .login-box{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:36px 28px;width:100%;max-width:360px;}
+  .admin-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.1em;padding:3px 10px;border-radius:4px;background:var(--amber-bg);border:1px solid var(--amber-b);color:var(--amber);margin-bottom:12px;}
+
+  /* HEADER */
+  header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100;}
+  .logo{display:flex;flex-direction:column;}
+  .logo-main{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--green);letter-spacing:.04em;}
+  .logo-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+  .admin-pill{font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 10px;border-radius:20px;background:var(--amber-bg);border:1px solid var(--amber-b);color:var(--amber);}
+
+  /* NAV */
+  nav{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 20px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;}
+  nav::-webkit-scrollbar{display:none;}
+  .nb{display:flex;align-items:center;gap:6px;padding:12px 16px;font-size:13px;font-family:var(--sans);font-weight:500;color:var(--text3);background:transparent;border:none;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s;}
+  .nb.active{color:var(--amber);border-bottom-color:var(--amber);}
+  .nb:hover{color:var(--text2);}
+
+  main{max-width:1000px;margin:0 auto;padding:24px 16px 60px;}
+  .section{display:none;} .section.visible{display:block;}
+
+  /* CARDS */
+  .card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:14px;}
+  .ctitle{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px;}
+
+  /* METRICS */
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px;}
+  .metric{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:16px;}
+  .mlabel{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+  .mval{font-family:var(--mono);font-size:22px;font-weight:700;}
+  .mval.g{color:var(--green);} .mval.r{color:var(--red);} .mval.a{color:var(--amber);}
+
+  /* LEADERBOARD TABLE */
+  .lb-head,.lb-row{display:grid;grid-template-columns:32px 1fr 80px 80px 80px 80px 90px 80px;gap:8px;align-items:center;padding:10px 12px;font-size:13px;}
+  .lb-head{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border);}
+  .lb-row{border-bottom:1px solid var(--border);transition:background .15s;cursor:pointer;border-radius:8px;}
+  .lb-row:hover{background:var(--bg3);}
+  .lb-row:last-child{border-bottom:none;}
+  @media(max-width:700px){
+    .lb-head,.lb-row{grid-template-columns:24px 1fr 65px 65px 65px 65px;gap:5px;font-size:12px;}
+    .hide-mobile{display:none;}
+  }
+  .rank{font-family:var(--mono);font-size:12px;color:var(--text3);text-align:center;}
+  .rank.g1{color:var(--gold);}
+  .rank.g2{color:#c0c0c0;}
+  .rank.g3{color:#cd7f32;}
+  .trader-name{font-weight:600;color:var(--text);}
+  .trader-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;font-family:var(--mono);}
+  .bw{background:var(--green-bg);color:var(--green);border:1px solid var(--green-b);}
+  .br{background:var(--red-bg);color:var(--red);border:1px solid var(--red-b);}
+  .ba{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-b);}
+
+  /* TRADER DETAIL */
+  .detail-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;}
+  .back-btn{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:7px 14px;font-size:13px;color:var(--text2);cursor:pointer;font-family:var(--sans);}
+  .back-btn:hover{color:var(--text);}
+  .detail-name{font-size:20px;font-weight:600;}
+  .detail-sub{font-size:13px;color:var(--text3);margin-top:2px;}
+
+  /* TRADE TABLE IN DETAIL */
+  .th,.tr2{display:grid;grid-template-columns:90px 110px 50px 70px 70px 70px 1fr;gap:8px;align-items:center;padding:9px 0;font-size:12px;}
+  .th{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border);}
+  .tr2{border-bottom:1px solid var(--border);color:var(--text2);}
+  .tr2:last-child{border-bottom:none;}
+
+  /* ASSET BREAKDOWN */
+  .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;}
+  .asset-card{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;}
+  .asset-name{font-size:12px;font-weight:600;color:var(--text);margin-bottom:6px;}
+  .asset-stats{display:flex;justify-content:space-between;font-size:12px;color:var(--text3);}
+
+  /* PROGRESS */
+  .ptrack{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-top:6px;}
+  .pfill{height:100%;border-radius:3px;transition:width .4s;}
+  .pfill.g{background:var(--green);}
+  .pfill.r{background:var(--red);}
+  .pfill.a{background:var(--amber);}
+
+  /* ALERT CARDS */
+  .alert-card{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:8px;margin-bottom:8px;border:1px solid;}
+  .alert-card.danger{background:var(--red-bg);border-color:var(--red-b);}
+  .alert-card.warn{background:var(--amber-bg);border-color:var(--amber-b);}
+  .alert-card.info{background:var(--green-bg);border-color:var(--green-b);}
+  .alert-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+  .alert-dot.danger{background:var(--red);}
+  .alert-dot.warn{background:var(--amber);}
+  .alert-dot.info{background:var(--green);}
+  .alert-text{font-size:13px;line-height:1.4;}
+  .alert-sub{font-size:12px;color:var(--text3);margin-top:2px;}
+
+  /* FORM */
+  .fr{margin-bottom:12px;}
+  .fr label{display:block;font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;}
+  .fr input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--sans);padding:9px 12px;outline:none;transition:border-color .15s;}
+  .fr input:focus{border-color:var(--amber);}
+  .btn{display:block;width:100%;padding:11px;border-radius:8px;font-size:13px;font-weight:600;font-family:var(--sans);cursor:pointer;border:none;transition:opacity .15s;}
+  .btn-a{background:var(--amber);color:#000;} .btn-a:hover{opacity:.85;}
+
+  /* REFRESH */
+  .refresh-btn{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:7px 14px;font-size:12px;color:var(--text2);cursor:pointer;font-family:var(--mono);}
+  .refresh-btn:hover{color:var(--text);}
+
+  /* TOAST */
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:9px 18px;border-radius:20px;font-size:13px;opacity:0;transition:all .25s;z-index:999;white-space:nowrap;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .empty{text-align:center;padding:32px;color:var(--text3);font-size:13px;}
+  .shead{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+  .shead h2{font-size:18px;font-weight:600;}
+  .shead p{font-size:13px;color:var(--text3);margin-top:3px;}
+
+  .loading{text-align:center;padding:40px;color:var(--text3);font-size:13px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .spin{display:inline-block;animation:spin 1s linear infinite;}
+</style>
+</head>
+<body>
+
+<!-- ADMIN LOGIN -->
+<div class="login-wrap" id="login-screen">
+  <div class="login-box">
+    <div class="admin-badge">ADMIN ACCESS</div>
+    <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--green);margin-bottom:6px;">BARUCH / HUB</div>
+    <div style="font-size:20px;font-weight:600;margin-bottom:6px;">Performance Admin</div>
+    <div style="font-size:13px;color:var(--text3);margin-bottom:24px;">Enter your admin PIN to access the hub dashboard</div>
+    <div class="fr">
+      <label>Admin PIN</label>
+      <input type="password" id="pin-input" placeholder="Enter PIN" autocomplete="off">
+    </div>
+    <button class="btn btn-a" onclick="adminLogin()">Access dashboard</button>
+    <div id="pin-err" style="margin-top:10px;font-size:12px;color:var(--red);display:none"></div>
+  </div>
+</div>
+
+<!-- ADMIN APP -->
+<div id="app" style="display:none">
+  <header>
+    <div class="logo">
+      <div class="logo-main">BARUCH TRADING PERFORMANCE HUB</div>
+      <div class="logo-sub">Admin Dashboard</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="admin-pill">ADMIN</span>
+      <button class="refresh-btn" onclick="loadAllData()">↻ Refresh</button>
+      <button onclick="adminLogout()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;padding:4px 8px;">logout</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="nb active" onclick="showTab('overview',this)">Overview</button>
+    <button class="nb" onclick="showTab('leaderboard',this)">Leaderboard</button>
+    <button class="nb" onclick="showTab('alerts',this)">Alerts</button>
+    <button class="nb" onclick="showTab('assets',this)">Asset breakdown</button>
+  </nav>
+
+  <main>
+
+    <!-- OVERVIEW -->
+    <div id="tab-overview" class="section visible">
+      <div class="shead">
+        <div><h2>Hub overview</h2><p id="ov-updated">Loading...</p></div>
+      </div>
+
+      <div class="mgrid">
+        <div class="metric"><div class="mlabel">Total traders</div><div class="mval a" id="ov-traders">—</div></div>
+        <div class="metric"><div class="mlabel">Active today</div><div class="mval g" id="ov-active">—</div></div>
+        <div class="metric"><div class="mlabel">Total trades</div><div class="mval" id="ov-trades">—</div></div>
+        <div class="metric"><div class="mlabel">Hub win rate</div><div class="mval" id="ov-wr">—</div></div>
+        <div class="metric"><div class="mlabel">Hub total P&L</div><div class="mval" id="ov-pnl">—</div></div>
+        <div class="metric"><div class="mlabel">Impulse trades</div><div class="mval r" id="ov-impulse">—</div></div>
+      </div>
+
+      <!-- TOP 3 TODAY -->
+      <div class="card">
+        <div class="ctitle">Top performers today</div>
+        <div id="top-today"><div class="loading"><span class="spin">◌</span> Loading...</div></div>
+      </div>
+
+      <!-- RECENT TRADES ACROSS HUB -->
+      <div class="card">
+        <div class="ctitle">Latest trades across hub</div>
+        <div class="th"><span>Trader</span><span>Asset</span><span>Dir</span><span>Result</span><span>P&L</span><span>Valid?</span><span>Time</span></div>
+        <div id="recent-trades"><div class="loading"><span class="spin">◌</span> Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div id="tab-leaderboard" class="section">
+      <div class="shead">
+        <div><h2>Trader leaderboard</h2><p>All-time performance — click any trader to see full detail</p></div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="lb-head">
+          <span>#</span>
+          <span>Trader</span>
+          <span>Trades</span>
+          <span>Win %</span>
+          <span>P&L</span>
+          <span>Impulse</span>
+          <span class="hide-mobile">Best asset</span>
+          <span>Streak</span>
+        </div>
+        <div id="leaderboard-list"><div class="loading" style="padding:32px;"><span class="spin">◌</span> Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- TRADER DETAIL (hidden by default, shown on click) -->
+    <div id="tab-trader-detail" class="section">
+      <div class="detail-header">
+        <button class="back-btn" onclick="showTab('leaderboard', document.querySelectorAll('.nb')[1])">← Back</button>
+        <div>
+          <div class="detail-name" id="detail-name">Trader</div>
+          <div class="detail-sub" id="detail-sub">Performance details</div>
+        </div>
+      </div>
+
+      <div class="mgrid" id="detail-metrics"></div>
+
+      <div class="card">
+        <div class="ctitle">Asset breakdown</div>
+        <div class="asset-grid" id="detail-assets"></div>
+      </div>
+
+      <div class="card">
+        <div class="ctitle">Recent reflections</div>
+        <div id="detail-reflections"></div>
+      </div>
+
+      <div class="card">
+        <div class="ctitle">Full trade log</div>
+        <div class="th"><span>Date</span><span>Asset</span><span>Dir</span><span>Result</span><span>P&L</span><span>Valid?</span><span>Notes</span></div>
+        <div id="detail-trades"></div>
+      </div>
+    </div>
+
+    <!-- ALERTS -->
+    <div id="tab-alerts" class="section">
+      <div class="shead"><div><h2>Hub alerts</h2><p>Traders that may need your attention</p></div></div>
+      <div id="alerts-list"><div class="loading"><span class="spin">◌</span> Loading...</div></div>
+    </div>
+
+    <!-- ASSET BREAKDOWN -->
+    <div id="tab-assets" class="section">
+      <div class="shead"><div><h2>Asset performance</h2><p>Win rates across all VIX pairs in the hub</p></div></div>
+      <div class="asset-grid" id="asset-breakdown" style="gap:10px;"></div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// SUPABASE CONFIG — same values as trader.html
+// ============================================================
+const SUPABASE_URL = 'https://xbkcizxueysvmyeuejoa.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhia2Npenh1ZXlzdm15ZXVlam9hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0NTc4OTQsImV4cCI6MjA5NjAzMzg5NH0.KrapumyURBbV66c_S0EXTcCLb9zIVY5ndYHBthMfIUI';
+// ============================================================
+
+// CHANGE THIS PIN — keep it secret, only you know it
+const ADMIN_PIN = 'BARUCH2026';
+// ============================================================
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let allTrades = [];
+let allTraders = [];
+let allReflections = [];
+
+function adminLogin() {
+  const pin = document.getElementById('pin-input').value;
+  if(pin === ADMIN_PIN) {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    loadAllData();
+  } else {
+    const err = document.getElementById('pin-err');
+    err.textContent = 'Incorrect PIN'; err.style.display = 'block';
+  }
+}
+
+function adminLogout() {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('pin-input').value = '';
+}
+
+async function loadAllData() {
+  toast('Refreshing data...');
+  try {
+    const [t, tr, ref] = await Promise.all([
+      db.from('trades').select('*').order('created_at', {ascending:false}),
+      db.from('traders').select('*').order('last_seen', {ascending:false}),
+      db.from('reflections').select('*').order('created_at', {ascending:false})
+    ]);
+    allTrades = t.data || [];
+    allTraders = tr.data || [];
+    allReflections = ref.data || [];
+    renderOverview();
+    renderLeaderboard();
+    renderAlerts();
+    renderAssetBreakdown();
+    document.getElementById('ov-updated').textContent = 'Last updated: '+new Date().toLocaleTimeString();
+    toast('Data refreshed');
+  } catch(e) {
+    toast('Load failed — check connection');
+    console.error(e);
+  }
+}
+
+function showTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('visible'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('visible');
+  if(btn) btn.classList.add('active');
+}
+
+function getTraderStats(username) {
+  const trades = allTrades.filter(t=>t.username===username);
+  const wins = trades.filter(t=>t.result==='Win').length;
+  const losses = trades.filter(t=>t.result==='Loss').length;
+  const pnl = trades.reduce((s,t)=>s+t.pnl,0);
+  const wr = trades.length ? Math.round(wins/trades.length*100) : 0;
+  const impulse = trades.filter(t=>t.rule_check==='impulse').length;
+  const today = new Date().toDateString();
+  const todayTrades = trades.filter(t=>new Date(t.trade_date||t.created_at).toDateString()===today);
+  const todayPnl = todayTrades.reduce((s,t)=>s+t.pnl,0);
+  // Best asset
+  const assetMap = {};
+  trades.forEach(t=>{
+    if(!assetMap[t.asset]) assetMap[t.asset]={wins:0,total:0};
+    assetMap[t.asset].total++;
+    if(t.result==='Win') assetMap[t.asset].wins++;
+  });
+  let bestAsset='—', bestWr=0;
+  Object.entries(assetMap).forEach(([a,v])=>{
+    const w=Math.round(v.wins/v.total*100);
+    if(w>bestWr&&v.total>=3){ bestWr=w; bestAsset=a.split(' ').slice(0,2).join(' '); }
+  });
+  return {trades, wins, losses, pnl, wr, impulse, todayTrades, todayPnl, bestAsset, bestWr, assetMap};
+}
+
+function renderOverview() {
+  const today = new Date().toDateString();
+  const todayTrades = allTrades.filter(t=>new Date(t.trade_date||t.created_at).toDateString()===today);
+  const activeToday = new Set(todayTrades.map(t=>t.username)).size;
+  const totalWins = allTrades.filter(t=>t.result==='Win').length;
+  const hubWr = allTrades.length ? Math.round(totalWins/allTrades.length*100) : 0;
+  const hubPnl = allTrades.reduce((s,t)=>s+t.pnl,0);
+  const impulse = allTrades.filter(t=>t.rule_check==='impulse').length;
+
+  document.getElementById('ov-traders').textContent = allTraders.length;
+  document.getElementById('ov-active').textContent = activeToday;
+  document.getElementById('ov-trades').textContent = allTrades.length;
+  document.getElementById('ov-wr').textContent = hubWr+'%';
+  const pEl=document.getElementById('ov-pnl');
+  pEl.textContent='$'+hubPnl.toFixed(2);
+  pEl.className='mval '+(hubPnl>=0?'g':'r');
+  document.getElementById('ov-impulse').textContent=impulse;
+
+  // Top 3 today
+  const byTrader={};
+  todayTrades.forEach(t=>{
+    if(!byTrader[t.username]) byTrader[t.username]={pnl:0,trades:0,wins:0};
+    byTrader[t.username].pnl+=t.pnl;
+    byTrader[t.username].trades++;
+    if(t.result==='Win') byTrader[t.username].wins++;
+  });
+  const sorted = Object.entries(byTrader).sort((a,b)=>b[1].pnl-a[1].pnl).slice(0,3);
+  const medals=['🥇','🥈','🥉'];
+  document.getElementById('top-today').innerHTML = sorted.length ?
+    sorted.map(([u,s],i)=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:20px">${medals[i]}</span>
+          <div>
+            <div style="font-weight:600;color:var(--text)">@${u}</div>
+            <div style="font-size:12px;color:var(--text3)">${s.trades} trades · ${Math.round(s.wins/s.trades*100)}% WR</div>
+          </div>
+        </div>
+        <span style="font-family:var(--mono);font-weight:700;font-size:16px;color:${s.pnl>=0?'var(--green)':'var(--red)'}">$${s.pnl.toFixed(2)}</span>
+      </div>`).join('')
+    : '<div class="empty">No trades logged today yet</div>';
+
+  // Recent trades
+  const recent = allTrades.slice(0,15);
+  document.getElementById('recent-trades').innerHTML = recent.length ?
+    recent.map(t=>`
+      <div class="tr2">
+        <span style="font-weight:600;color:var(--text)">@${t.username}</span>
+        <span style="font-size:11px">${(t.asset||'').split(' ').slice(0,2).join(' ')}</span>
+        <span>${(t.direction||'').includes('Buy')?'Buy':'Sell'}</span>
+        <span><span class="badge ${t.result==='Win'?'bw':t.result==='Loss'?'br':'ba'}">${t.result}</span></span>
+        <span style="font-family:var(--mono);font-weight:700;color:${t.pnl>=0?'var(--green)':'var(--red)'}">$${t.pnl.toFixed(2)}</span>
+        <span style="font-size:11px;color:${t.rule_check==='impulse'?'var(--red)':t.rule_check==='partial'?'var(--amber)':'var(--text3)'}">${t.rule_check==='impulse'?'Impulse':t.rule_check==='partial'?'Partial':'Valid'}</span>
+        <span style="font-size:11px;color:var(--text3)">${new Date(t.trade_date||t.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
+      </div>`).join('')
+    : '<div class="empty">No trades yet</div>';
+}
+
+function renderLeaderboard() {
+  const traderList = allTraders.map(tr=>{
+    const s = getTraderStats(tr.username);
+    return {...tr, ...s};
+  }).sort((a,b)=>b.pnl-a.pnl);
+
+  document.getElementById('leaderboard-list').innerHTML = traderList.length ?
+    traderList.map((tr,i)=>`
+      <div class="lb-row" onclick="showTraderDetail('${tr.username}')">
+        <span class="rank ${i===0?'g1':i===1?'g2':i===2?'g3':''}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</span>
+        <div>
+          <div class="trader-name">@${tr.username}</div>
+          <div class="trader-sub">${tr.trades.length} trades total</div>
+        </div>
+        <span style="font-family:var(--mono)">${tr.trades.length}</span>
+        <span style="font-family:var(--mono);color:${tr.wr>=55?'var(--green)':tr.wr<45?'var(--red)':'var(--amber)'}">${tr.wr}%</span>
+        <span style="font-family:var(--mono);font-weight:700;color:${tr.pnl>=0?'var(--green)':'var(--red)'}">$${tr.pnl.toFixed(2)}</span>
+        <span style="font-family:var(--mono);color:${tr.impulse>3?'var(--red)':tr.impulse>0?'var(--amber)':'var(--green)'}">${tr.impulse}</span>
+        <span class="hide-mobile" style="font-size:11px;color:var(--text3)">${tr.bestAsset}</span>
+        <span style="font-family:var(--mono);color:var(--green)">—</span>
+      </div>`).join('')
+    : '<div class="empty">No traders registered yet</div>';
+}
+
+function showTraderDetail(username) {
+  const s = getTraderStats(username);
+  const refs = allReflections.filter(r=>r.username===username);
+
+  document.getElementById('detail-name').textContent = '@'+username;
+  document.getElementById('detail-sub').textContent = s.trades.length+' total trades · '+s.wr+'% win rate';
+
+  document.getElementById('detail-metrics').innerHTML = `
+    <div class="metric"><div class="mlabel">Total trades</div><div class="mval">${s.trades.length}</div></div>
+    <div class="metric"><div class="mlabel">Win rate</div><div class="mval ${s.wr>=55?'g':s.wr<45?'r':'a'}">${s.wr}%</div></div>
+    <div class="metric"><div class="mlabel">Total P&L</div><div class="mval ${s.pnl>=0?'g':'r'}">$${s.pnl.toFixed(2)}</div></div>
+    <div class="metric"><div class="mlabel">Wins</div><div class="mval g">${s.wins}</div></div>
+    <div class="metric"><div class="mlabel">Losses</div><div class="mval r">${s.losses}</div></div>
+    <div class="metric"><div class="mlabel">Impulse trades</div><div class="mval ${s.impulse>3?'r':s.impulse>0?'a':'g'}">${s.impulse}</div></div>`;
+
+  // Asset breakdown for this trader
+  const assetHTML = Object.entries(s.assetMap).sort((a,b)=>b[1].total-a[1].total).map(([asset,v])=>{
+    const wr=Math.round(v.wins/v.total*100);
+    return `<div class="asset-card">
+      <div class="asset-name">${asset.split('(')[0].trim()}</div>
+      <div class="asset-stats"><span>${v.total} trades</span><span style="color:${wr>=55?'var(--green)':wr<45?'var(--red)':'var(--amber)'}">${wr}% WR</span></div>
+      <div class="ptrack"><div class="pfill ${wr>=55?'g':wr<45?'r':'a'}" style="width:${wr}%"></div></div>
+    </div>`;
+  }).join('');
+  document.getElementById('detail-assets').innerHTML = assetHTML || '<div class="empty">No trades yet</div>';
+
+  // Reflections
+  const labels={full:'Fully disciplined',mostly:'Mostly disciplined',broke:'Broke rules'};
+  const colors={full:'var(--green)',mostly:'var(--amber)',broke:'var(--red)'};
+  document.getElementById('detail-reflections').innerHTML = refs.length ?
+    refs.slice(0,5).map(r=>`
+      <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="font-size:11px;color:var(--text3);font-family:var(--mono)">${new Date(r.created_at).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</span>
+          <span style="font-size:11px;font-weight:700;color:${colors[r.discipline]||'var(--text3)'}">${labels[r.discipline]||r.discipline}</span>
+        </div>
+        ${r.improve?`<div style="font-size:13px;color:var(--text2);font-style:italic">"${r.improve}"</div>`:''}
+      </div>`).join('')
+    : '<div class="empty">No reflections yet</div>';
+
+  // Trades
+  document.getElementById('detail-trades').innerHTML = s.trades.length ?
+    s.trades.slice(0,30).map(t=>`
+      <div class="tr2">
+        <span style="font-size:11px;color:var(--text3)">${new Date(t.trade_date||t.created_at).toLocaleDateString([],{month:'short',day:'numeric'})}</span>
+        <span style="font-size:11px">${(t.asset||'').split('(')[0].trim()}</span>
+        <span>${(t.direction||'').includes('Buy')?'Buy':'Sell'}</span>
+        <span><span class="badge ${t.result==='Win'?'bw':t.result==='Loss'?'br':'ba'}">${t.result}</span></span>
+        <span style="font-family:var(--mono);font-weight:700;color:${t.pnl>=0?'var(--green)':'var(--red)'}">$${t.pnl.toFixed(2)}</span>
+        <span style="font-size:11px;color:${t.rule_check==='impulse'?'var(--red)':t.rule_check==='partial'?'var(--amber)':'var(--text3)'}">${t.rule_check==='impulse'?'Impulse':t.rule_check==='partial'?'Partial':'Valid'}</span>
+        <span style="font-size:11px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.notes||'—'}</span>
+      </div>`).join('')
+    : '<div class="empty">No trades</div>';
+
+  // Switch to detail view without changing nav
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('visible'));
+  document.getElementById('tab-trader-detail').classList.add('visible');
+}
+
+function renderAlerts() {
+  const alerts = [];
+  allTraders.forEach(tr=>{
+    const s = getTraderStats(tr.username);
+    if(s.trades.length === 0) return;
+    // High impulse rate
+    const impulseRate = Math.round(s.impulse/s.trades.length*100);
+    if(impulseRate >= 30) alerts.push({type:'danger', name:tr.username, msg:`High impulse trading rate: ${impulseRate}% of trades are emotional`, sub:`${s.impulse} out of ${s.trades.length} total trades flagged as impulse`});
+    // Losing overall
+    if(s.pnl < -30 && s.trades.length >= 5) alerts.push({type:'danger', name:tr.username, msg:`Significant drawdown: $${Math.abs(s.pnl).toFixed(2)} total loss`, sub:`Win rate: ${s.wr}% over ${s.trades.length} trades`});
+    // Low win rate
+    if(s.wr < 40 && s.trades.length >= 8) alerts.push({type:'warn', name:tr.username, msg:`Low win rate: ${s.wr}% over ${s.trades.length} trades`, sub:`May need to review setup criteria`});
+    // Good performer
+    if(s.wr >= 60 && s.trades.length >= 5 && s.pnl > 0) alerts.push({type:'info', name:tr.username, msg:`Strong performance: ${s.wr}% win rate, $${s.pnl.toFixed(2)} profit`, sub:`${s.trades.length} trades logged — excellent discipline candidate`});
+  });
+
+  document.getElementById('alerts-list').innerHTML = alerts.length ?
+    alerts.map(a=>`
+      <div class="alert-card ${a.type}">
+        <div class="alert-dot ${a.type}"></div>
+        <div>
+          <div class="alert-text"><strong>@${a.name}</strong> — ${a.msg}</div>
+          <div class="alert-sub">${a.sub}</div>
+        </div>
+      </div>`).join('')
+    : '<div style="text-align:center;padding:40px;color:var(--text3);font-size:13px;">No alerts — all traders look clean</div>';
+}
+
+function renderAssetBreakdown() {
+  const assetMap = {};
+  allTrades.forEach(t=>{
+    if(!assetMap[t.asset]) assetMap[t.asset]={wins:0,total:0,pnl:0};
+    assetMap[t.asset].total++;
+    assetMap[t.asset].pnl+=t.pnl;
+    if(t.result==='Win') assetMap[t.asset].wins++;
+  });
+  const sorted = Object.entries(assetMap).sort((a,b)=>b[1].total-a[1].total);
+  document.getElementById('asset-breakdown').innerHTML = sorted.length ?
+    sorted.map(([asset,v])=>{
+      const wr=Math.round(v.wins/v.total*100);
+      return `<div class="asset-card">
+        <div class="asset-name">${asset}</div>
+        <div class="asset-stats">
+          <span>${v.total} trades</span>
+          <span style="color:${wr>=55?'var(--green)':wr<45?'var(--red)':'var(--amber)'}">${wr}% WR</span>
+        </div>
+        <div class="ptrack" style="margin-top:6px;"><div class="pfill ${wr>=55?'g':wr<45?'r':'a'}" style="width:${wr}%"></div></div>
+        <div style="margin-top:6px;font-size:11px;color:${v.pnl>=0?'var(--green)':'var(--red)'};font-family:var(--mono);">P&L: $${v.pnl.toFixed(2)}</div>
+      </div>`;}).join('')
+    : '<div class="empty">No trade data yet</div>';
+}
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+document.getElementById('pin-input').addEventListener('keydown',e=>{if(e.key==='Enter')adminLogin();});
+</script>
+</body>
+</html>
